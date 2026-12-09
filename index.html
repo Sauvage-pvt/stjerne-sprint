@@ -2,7 +2,7 @@
 <html lang="no">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Stjerne-Sprint – Gangetabell</title>
 <style>
   :root {
@@ -13,13 +13,14 @@
     --bad: #f87171;
     --gold: #fbbf24;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background: var(--bg);
     color: #e2e8f0;
     min-height: 100vh;
-    overflow: hidden;
+    min-height: 100dvh;
+    overflow-x: hidden;
     position: relative;
   }
   #stars {
@@ -27,6 +28,8 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
+    width: 100%;
+    height: 100%;
   }
   .wrap {
     position: relative;
@@ -35,6 +38,7 @@
     margin: 0 auto;
     padding: 16px;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
   }
@@ -162,7 +166,7 @@
     cursor: pointer;
     transition: .15s;
   }
-  .opt:hover { border-color: var(--accent); }
+  .opt:hover, .opt:active { border-color: var(--accent); }
   .opt.good { background: var(--good); color: #0f172a; border-color: var(--good); }
   .opt.bad { background: var(--bad); border-color: var(--bad); }
   .fb {
@@ -239,14 +243,13 @@ for (let i = 1; i <= 10; i++) {
   tsel.innerHTML += `<label><input type="checkbox" value="${i}" checked><span>${i}</span></label>`;
 }
 
-// Starfield
 const canvas = document.getElementById('stars');
 const ctx = canvas.getContext('2d');
 let stars = [];
 function resize() {
-  canvas.width = innerWidth;
-  canvas.height = innerHeight;
-  stars = Array.from({length: 120}, () => ({
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  stars = Array.from({length: 100}, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * canvas.height,
     z: Math.random() * 2 + 0.5,
@@ -254,8 +257,9 @@ function resize() {
   }));
 }
 resize();
-addEventListener('resize', resize);
+window.addEventListener('resize', resize);
 function drawStars() {
+  if (!ctx) return;
   ctx.fillStyle = '#070b14';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#e2e8f0';
@@ -272,7 +276,6 @@ function drawStars() {
 }
 drawStars();
 
-// Game state
 let mode, selected = [], queue = [], current, score = 0, streak = 0, remaining = 15;
 let timerId, timeLeft = 8;
 const TIME = 8;
@@ -298,14 +301,13 @@ function buildQueue() {
     }
   });
   shuffle(queue);
-  queue = queue.slice(0, 30); // pool
+  queue = queue.slice(0, 40);
 }
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
 
 function next() {
   if (remaining <= 0 || !queue.length) return end();
-  // Prioritize mistakes
   queue.sort((x, y) => y.w - x.w);
   current = queue.shift();
   document.getElementById('q').textContent = `${current.a} × ${current.b}`;
@@ -313,7 +315,11 @@ function next() {
   document.getElementById('input').value = '';
   document.getElementById('left').textContent = remaining;
   if (mode === 'choice') makeOptions();
-  else document.getElementById('input').focus();
+  else {
+    const inp = document.getElementById('input');
+    inp.focus();
+    inp.select();
+  }
   startTimer();
 }
 
@@ -388,6 +394,7 @@ function startTimer() {
   f.style.transition = 'none';
   f.style.width = '100%';
   setTimeout(() => f.style.transition = 'width .1s linear', 30);
+  clearInterval(timerId);
   timerId = setInterval(() => {
     timeLeft--;
     f.style.width = (timeLeft / TIME * 100) + '%';
@@ -413,11 +420,13 @@ function end() {
   document.getElementById('final').textContent = score + ' ⭐';
   let msg = score >= 140 ? 'Superrask pilot! Galaksen er din.' : score >= 90 ? 'Bra flyging – fortsett sånn!' : 'Mer øving gir mer warp-fart!';
   document.getElementById('msg').textContent = msg;
-  const best = +localStorage.getItem('stjerneBest') || 0;
-  if (score > best) {
-    localStorage.setItem('stjerneBest', score);
-    document.getElementById('badges').innerHTML = '<span class="badge">🏆 Ny rekord!</span>';
-  }
+  try {
+    const best = +localStorage.getItem('stjerneBest') || 0;
+    if (score > best) {
+      localStorage.setItem('stjerneBest', score);
+      document.getElementById('badges').innerHTML = '<span class="badge">🏆 Ny rekord!</span>';
+    }
+  } catch(e) {}
   if (streak >= 5) document.getElementById('badges').innerHTML += '<span class="badge">🔥 Lang streak</span>';
 }
 
